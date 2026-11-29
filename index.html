@@ -1,0 +1,2830 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#08090d">
+  <title>VideoSlim — iPhone向け動画圧縮</title>
+  <style>
+    /* ==========================================================================
+       1. Design Tokens & Reset (iOS Dark Mode + Glassmorphism)
+       ========================================================================== */
+    :root {
+      --bg-base: #07080c;
+      --bg-elevated: rgba(28, 28, 34, 0.72);
+      --bg-elevated-solid: #1c1c22;
+      --bg-surface: rgba(44, 44, 52, 0.55);
+      --bg-surface-hover: rgba(62, 62, 74, 0.65);
+
+      --border-subtle: rgba(255, 255, 255, 0.1);
+      --border-strong: rgba(255, 255, 255, 0.18);
+
+      --text-primary: #f5f5f7;
+      --text-secondary: #a1a1aa;
+      --text-tertiary: #71717a;
+
+      --accent-blue: #0a84ff;
+      --accent-indigo: #5e5ce6;
+      --accent-gradient: linear-gradient(135deg, #0a84ff 0%, #5e5ce6 100%);
+      --accent-glow: rgba(10, 132, 255, 0.35);
+
+      --success: #30d158;
+      --success-bg: rgba(48, 209, 88, 0.14);
+      --warning: #ff9f0a;
+      --warning-bg: rgba(255, 159, 10, 0.14);
+      --danger: #ff453a;
+      --danger-bg: rgba(255, 69, 58, 0.14);
+
+      --radius-sm: 12px;
+      --radius-md: 18px;
+      --radius-lg: 24px;
+      --radius-pill: 9999px;
+
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+                   "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* 背景のアンビエントグラデーション */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(10, 132, 255, 0.18), transparent 45%),
+        radial-gradient(circle at 85% 25%, rgba(94, 92, 230, 0.16), transparent 48%),
+        radial-gradient(circle at 50% 90%, rgba(48, 209, 88, 0.08), transparent 50%);
+    }
+
+    button, input {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      touch-action: manipulation;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ==========================================================================
+       2. Layout & Glass Containers
+       ========================================================================== */
+    .app-shell {
+      width: 100%;
+      max-width: 600px;
+      margin: 0 auto;
+      padding: calc(14px + var(--safe-top)) calc(16px + var(--safe-right)) calc(36px + var(--safe-bottom)) calc(16px + var(--safe-left));
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* ヘッダー */
+    .app-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 2px 6px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: var(--accent-gradient);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 18px var(--accent-glow);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+      display: block;
+      margin-top: 1px;
+    }
+
+    .privacy-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 10px;
+      border-radius: var(--radius-pill);
+      background: rgba(48, 209, 88, 0.12);
+      border: 1px solid rgba(48, 209, 88, 0.28);
+      color: #63e284;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* グラスカード */
+    .glass-card {
+      background: var(--bg-elevated);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      gap: 8px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    /* ==========================================================================
+       3. Upload Dropzone (Step 1)
+       ========================================================================== */
+    .upload-zone {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 40px 20px;
+      border-radius: var(--radius-lg);
+      border: 1.5px dashed rgba(10, 132, 255, 0.45);
+      background: linear-gradient(180deg, rgba(10, 132, 255, 0.08) 0%, rgba(28, 28, 34, 0.65) 100%);
+      transition: transform 0.18s ease, border-color 0.2s ease, background 0.2s ease;
+      cursor: pointer;
+    }
+
+    .upload-zone:active,
+    .upload-zone.drag-over {
+      transform: scale(0.985);
+      border-color: var(--accent-blue);
+      background: linear-gradient(180deg, rgba(10, 132, 255, 0.18) 0%, rgba(28, 28, 34, 0.8) 100%);
+    }
+
+    .upload-icon-wrap {
+      width: 68px;
+      height: 68px;
+      border-radius: 20px;
+      background: rgba(10, 132, 255, 0.16);
+      border: 1px solid rgba(10, 132, 255, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+      color: #409cff;
+    }
+
+    .upload-heading {
+      margin: 0 0 6px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .upload-desc {
+      margin: 0 0 22px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      max-width: 280px;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      min-height: 54px;
+      padding: 14px 20px;
+      border-radius: var(--radius-md);
+      background: var(--accent-gradient);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      box-shadow: 0 8px 24px var(--accent-glow);
+      transition: transform 0.14s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+      opacity: 0.92;
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.45;
+      pointer-events: none;
+      box-shadow: none;
+    }
+
+    .btn-success {
+      background: linear-gradient(135deg, #30d158 0%, #20a844 100%);
+      box-shadow: 0 8px 24px rgba(48, 209, 88, 0.32);
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 48px;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-size: 14px;
+      font-weight: 600;
+      transition: transform 0.14s ease, background 0.18s ease;
+    }
+
+    .btn-secondary:active {
+      transform: scale(0.97);
+      background: var(--bg-surface-hover);
+    }
+
+    .btn-danger-outline {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      width: 100%;
+      min-height: 48px;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      background: var(--danger-bg);
+      border: 1px solid rgba(255, 69, 58, 0.35);
+      color: #ff6961;
+      font-size: 15px;
+      font-weight: 600;
+      transition: transform 0.14s ease, background 0.18s ease;
+    }
+
+    .btn-danger-outline:active {
+      transform: scale(0.97);
+    }
+
+    .btn-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 12px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .btn-chip:active {
+      transform: scale(0.95);
+    }
+
+    /* 特徴リスト（未選択時） */
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .feature-item {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px 10px;
+      text-align: center;
+    }
+
+    .feature-icon {
+      color: #409cff;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .feature-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .feature-sub {
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      line-height: 1.3;
+    }
+
+    /* ==========================================================================
+       4. Video Preview & Metadata (Step 2)
+       ========================================================================== */
+    .video-stage {
+      position: relative;
+      width: 100%;
+      background: #000;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      border: 1px solid var(--border-subtle);
+      margin-bottom: 14px;
+    }
+
+    .video-player {
+      display: block;
+      width: 100%;
+      max-height: 300px;
+      object-fit: contain;
+      background: #000;
+    }
+
+    .file-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .file-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .meta-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+    }
+
+    .meta-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-bottom: 2px;
+    }
+
+    .meta-value {
+      font-size: 14px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+    }
+
+    /* ==========================================================================
+       5. Presets & Custom Settings
+       ========================================================================== */
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .preset-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      text-align: left;
+      padding: 12px 10px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1.5px solid var(--border-subtle);
+      transition: all 0.16s ease;
+      position: relative;
+      min-height: 92px;
+    }
+
+    .preset-btn:active {
+      transform: scale(0.97);
+    }
+
+    .preset-btn.active {
+      background: rgba(10, 132, 255, 0.16);
+      border-color: var(--accent-blue);
+      box-shadow: 0 0 0 1px rgba(10, 132, 255, 0.25), 0 6px 16px rgba(10, 132, 255, 0.18);
+    }
+
+    .preset-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .preset-btn.active .preset-badge {
+      background: var(--accent-blue);
+      color: #fff;
+    }
+
+    .preset-name {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.25;
+      margin-bottom: 4px;
+      color: var(--text-primary);
+    }
+
+    .preset-specs {
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      line-height: 1.3;
+      margin-top: auto;
+    }
+
+    /* アコーディオン（カスタム詳細） */
+    .accordion-trigger {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 0;
+      color: var(--text-primary);
+    }
+
+    .accordion-summary {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-weight: 500;
+      margin-right: 6px;
+    }
+
+    .accordion-chevron {
+      transition: transform 0.22s ease;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .accordion-trigger[aria-expanded="true"] .accordion-chevron {
+      transform: rotate(180deg);
+    }
+
+    .accordion-body {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* コントロール行 */
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .control-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .control-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .control-value-tag {
+      font-size: 13px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: #409cff;
+      background: rgba(10, 132, 255, 0.14);
+      padding: 2px 9px;
+      border-radius: var(--radius-pill);
+    }
+
+    /* iOS風セグメントコントロール */
+    .segmented {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      gap: 3px;
+      padding: 3px;
+      border-radius: var(--radius-sm);
+      background: rgba(0, 0, 0, 0.38);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .seg-btn {
+      padding: 9px 4px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-align: center;
+      transition: all 0.16s ease;
+      min-height: 38px;
+    }
+
+    .seg-btn.active {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+
+    /* カスタムレンジスライダー */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.15);
+      outline: none;
+      margin: 6px 0;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid var(--accent-blue);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+    }
+
+    .slider-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+    }
+
+    /* iOS風トグルスイッチ */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .toggle-text-title {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .toggle-text-sub {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .ios-switch {
+      position: relative;
+      display: inline-block;
+      width: 52px;
+      height: 31px;
+      flex-shrink: 0;
+    }
+
+    .ios-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .ios-slider {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: rgba(120, 120, 128, 0.4);
+      transition: background 0.22s ease;
+      cursor: pointer;
+    }
+
+    .ios-slider::before {
+      content: "";
+      position: absolute;
+      width: 27px;
+      height: 27px;
+      left: 2px;
+      top: 2px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .ios-switch input:checked + .ios-slider {
+      background: var(--success);
+    }
+
+    .ios-switch input:checked + .ios-slider::before {
+      transform: translateX(21px);
+    }
+
+    /* トリミングコントロール */
+    .trim-box {
+      padding: 14px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .trim-item {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .trim-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .trim-inputs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .num-input {
+      width: 78px;
+      padding: 6px 8px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: rgba(0, 0, 0, 0.35);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      text-align: right;
+    }
+
+    .btn-mini {
+      padding: 6px 9px;
+      border-radius: 8px;
+      background: rgba(10, 132, 255, 0.16);
+      border: 1px solid rgba(10, 132, 255, 0.3);
+      color: #64b2ff;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .btn-mini:active {
+      transform: scale(0.95);
+    }
+
+    /* 推定パネル */
+    .estimate-card {
+      background: linear-gradient(135deg, rgba(10, 132, 255, 0.14) 0%, rgba(94, 92, 230, 0.14) 100%);
+      border: 1px solid rgba(10, 132, 255, 0.32);
+    }
+
+    .estimate-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .estimate-sizes {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .est-orig {
+      font-size: 14px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      text-decoration: line-through;
+    }
+
+    .est-arrow {
+      color: var(--text-tertiary);
+      font-size: 14px;
+    }
+
+    .est-target {
+      font-size: 24px;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      color: #ffffff;
+      letter-spacing: -0.02em;
+    }
+
+    .reduction-pill {
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      font-size: 13px;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      background: var(--success-bg);
+      color: #52e577;
+      border: 1px solid rgba(48, 209, 88, 0.32);
+      white-space: nowrap;
+    }
+
+    .reduction-pill.warn {
+      background: var(--warning-bg);
+      color: #ffb84d;
+      border-color: rgba(255, 159, 10, 0.35);
+    }
+
+    .estimate-meta-line {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+    }
+
+    /* ==========================================================================
+       6. Processing View (Step 3)
+       ========================================================================== */
+    .processing-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 16px;
+      padding: 22px 18px;
+    }
+
+    .live-canvas-frame {
+      width: 100%;
+      max-width: 320px;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+    }
+
+    #procCanvas {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      display: block;
+    }
+
+    .live-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      font-size: 11px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--danger);
+      animation: pulse 1.2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.8); }
+    }
+
+    .progress-percent {
+      font-size: 40px;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      letter-spacing: -0.03em;
+      line-height: 1;
+      background: linear-gradient(180deg, #ffffff 0%, #a6c8ff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--accent-gradient);
+      transition: width 0.15s linear;
+    }
+
+    .stats-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .stat-tile {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+    }
+
+    .stat-tile-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-bottom: 2px;
+    }
+
+    .stat-tile-val {
+      font-size: 15px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+
+    .notice-banner {
+      width: 100%;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      background: var(--warning-bg);
+      border: 1px solid rgba(255, 159, 10, 0.32);
+      color: #ffd180;
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+
+    /* ==========================================================================
+       7. Result View (Step 4)
+       ========================================================================== */
+    .result-hero {
+      text-align: center;
+      padding: 6px 0 14px;
+    }
+
+    .result-check {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      margin: 0 auto 10px;
+      background: var(--success-bg);
+      border: 1.5px solid rgba(48, 209, 88, 0.45);
+      color: var(--success);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .result-title {
+      margin: 0 0 4px;
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    .result-sub {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .compare-card {
+      background: linear-gradient(135deg, rgba(48, 209, 88, 0.13) 0%, rgba(10, 132, 255, 0.1) 100%);
+      border: 1px solid rgba(48, 209, 88, 0.3);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .compare-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .compare-sizes {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .cmp-before {
+      font-size: 15px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    .cmp-after {
+      font-size: 26px;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      color: #ffffff;
+    }
+
+    .result-meta-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .info-pill {
+      font-size: 11.5px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      padding: 4px 9px;
+      border-radius: var(--radius-pill);
+      background: rgba(0, 0, 0, 0.32);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+    }
+
+    .action-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .action-sub-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    /* ==========================================================================
+       8. Alert Banner & Toast (No window.alert)
+       ========================================================================== */
+    .error-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 14px;
+      border-radius: var(--radius-md);
+      background: var(--danger-bg);
+      border: 1px solid rgba(255, 69, 58, 0.4);
+      color: #ffb3ae;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .error-banner-close {
+      margin-left: auto;
+      color: #ffb3ae;
+      padding: 2px 6px;
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .toast-container {
+      position: fixed;
+      left: 50%;
+      bottom: calc(20px + var(--safe-bottom));
+      transform: translateX(-50%) translateY(24px);
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      width: calc(100% - 32px);
+      max-width: 440px;
+    }
+
+    .toast-container.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toast-box {
+      background: rgba(36, 36, 42, 0.94);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 13px 16px;
+      color: #fff;
+      font-size: 13.5px;
+      font-weight: 600;
+      text-align: center;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+
+    /* フッター */
+    .app-footer {
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+      padding: 6px 10px 0;
+      line-height: 1.5;
+    }
+
+    /* 非表示の圧縮専用ビデオ配置用クラス (display:noneにせずiOS Safariのフレーム更新を維持) */
+    .offscreen-proc-video {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 2px;
+      height: 2px;
+      opacity: 0.001;
+      pointer-events: none;
+      z-index: -10;
+    }
+
+    /* 小画面微調整 */
+    @media (max-width: 370px) {
+      .preset-grid {
+        grid-template-columns: 1fr;
+      }
+      .preset-btn {
+        min-height: auto;
+      }
+      .feature-grid {
+        grid-template-columns: 1fr;
+      }
+      .action-sub-row {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ==================== ヘッダー ==================== -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="4" width="20" height="16" rx="4"></rect>
+            <polygon points="10 9 15 12 10 15 10 9" fill="#ffffff" stroke="none"></polygon>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">VideoSlim</h1>
+          <span class="brand-sub">iPhone向け 高速・安全な動画圧縮</span>
+        </div>
+      </div>
+      <div class="privacy-pill" title="動画は外部サーバーに送信されません">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+        </svg>
+        端末内完結
+      </div>
+    </header>
+
+    <!-- ==================== エラー通知バナー ==================== -->
+    <div id="errorBanner" class="error-banner hidden" role="alert">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; margin-top:1px;">
+        <circle cx="12" cy="12" r="10"></circle>
+        <line x1="12" y1="8" x2="12" y2="12"></line>
+        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+      </svg>
+      <div id="errorMessage"></div>
+      <button type="button" id="closeErrorBtn" class="error-banner-close" aria-label="閉じる">×</button>
+    </div>
+
+    <!-- 隠しファイル入力 -->
+    <input type="file" id="videoFileInput" accept="video/*" class="hidden">
+
+    <!-- ==================== STEP 1: 動画選択画面 ==================== -->
+    <section id="stepSelect" class="glass-card">
+      <div id="dropZone" class="upload-zone" role="button" tabindex="0" aria-label="動画を選択">
+        <div class="upload-icon-wrap">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+        </div>
+        <h2 class="upload-heading">圧縮する動画を選択</h2>
+        <p class="upload-desc">iPhoneの写真ライブラリや「ファイル」から動画を選んで、サイズをぐっと軽くできます。</p>
+        <div class="btn-primary" style="max-width: 260px; pointer-events: none;">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="4"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <polyline points="21 15 16 10 5 21"></polyline>
+          </svg>
+          写真・ファイルから選ぶ
+        </div>
+      </div>
+
+      <div class="feature-grid">
+        <div class="feature-item">
+          <div class="feature-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+          </div>
+          <span class="feature-label">サーバー送信なし</span>
+          <span class="feature-sub">すべてiPhone内で処理</span>
+        </div>
+        <div class="feature-item">
+          <div class="feature-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+            </svg>
+          </div>
+          <span class="feature-label">簡単プリセット</span>
+          <span class="feature-sub">LINEやSNSに最適</span>
+        </div>
+        <div class="feature-item">
+          <div class="feature-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+              <polyline points="16 6 12 2 8 6"></polyline>
+              <line x1="12" y1="2" x2="12" y2="15"></line>
+            </svg>
+          </div>
+          <span class="feature-label">そのまま保存</span>
+          <span class="feature-sub">iOS共有シート対応</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STEP 2: 設定・プレビュー画面 ==================== -->
+    <div id="stepConfig" class="hidden" style="display:flex; flex-direction:column; gap:16px;">
+      <!-- 元動画プレビューとメタデータ -->
+      <section class="glass-card">
+        <div class="file-title-row">
+          <div id="origFileName" class="file-name">video.mov</div>
+          <button type="button" id="changeFileBtn" class="btn-chip">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+            </svg>
+            別の動画を選ぶ
+          </button>
+        </div>
+
+        <div class="video-stage">
+          <video id="sourcePreview" class="video-player" playsinline webkit-playsinline controls preload="metadata"></video>
+        </div>
+
+        <div class="meta-grid">
+          <div class="meta-box">
+            <div class="meta-label">元のサイズ</div>
+            <div id="metaSize" class="meta-value">-- MB</div>
+          </div>
+          <div class="meta-box">
+            <div class="meta-label">解像度</div>
+            <div id="metaResolution" class="meta-value">-- × --</div>
+          </div>
+          <div class="meta-box">
+            <div class="meta-label">再生時間</div>
+            <div id="metaDuration" class="meta-value">--:--</div>
+          </div>
+          <div class="meta-box">
+            <div class="meta-label">元の平均ビットレート</div>
+            <div id="metaBitrate" class="meta-value">-- Mbps</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- プリセット選択 -->
+      <section class="glass-card">
+        <div class="section-header">
+          <h2 class="section-title">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#409cff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+            </svg>
+            圧縮プリセット
+          </h2>
+        </div>
+
+        <div class="preset-grid" id="presetGrid">
+          <button type="button" class="preset-btn active" data-preset="sns">
+            <span class="preset-badge">おすすめ</span>
+            <span class="preset-name">LINE・SNS向け</span>
+            <span class="preset-specs">720p / 1.5Mbps<br>30fps / 音声あり</span>
+          </button>
+          <button type="button" class="preset-btn" data-preset="balanced">
+            <span class="preset-badge">高画質</span>
+            <span class="preset-name">バランス</span>
+            <span class="preset-specs">1080p / 3.0Mbps<br>30fps / 音声あり</span>
+          </button>
+          <button type="button" class="preset-btn" data-preset="ultra">
+            <span class="preset-badge">最小容量</span>
+            <span class="preset-name">超軽量</span>
+            <span class="preset-specs">480p / 0.8Mbps<br>24fps / 音声あり</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- カスタム詳細調整（アコーディオン） -->
+      <section class="glass-card">
+        <button type="button" id="customAccordionBtn" class="accordion-trigger" aria-expanded="false" aria-controls="customAccordionBody">
+          <span class="section-title">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#409cff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="4" y1="21" x2="4" y2="14"></line>
+              <line x1="4" y1="10" x2="4" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="12"></line>
+              <line x1="12" y1="8" x2="12" y2="3"></line>
+              <line x1="20" y1="21" x2="20" y2="16"></line>
+              <line x1="20" y1="12" x2="20" y2="3"></line>
+              <line x1="1" y1="14" x2="7" y2="14"></line>
+              <line x1="9" y1="8" x2="15" y2="8"></line>
+              <line x1="17" y1="16" x2="23" y2="16"></line>
+            </svg>
+            カスタム調整・トリミング
+          </span>
+          <span style="display:flex; align-items:center;">
+            <span id="customSummaryText" class="accordion-summary">720p · 1.5Mbps</span>
+            <svg class="accordion-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </span>
+        </button>
+
+        <div id="customAccordionBody" class="accordion-body hidden">
+          <!-- 最大解像度 -->
+          <div class="control-group">
+            <div class="control-header">
+              <span class="control-label">最大解像度（長辺基準）</span>
+              <span id="outResBadge" class="control-value-tag">-- × --</span>
+            </div>
+            <div class="segmented" id="resSegmented" role="radiogroup" aria-label="最大解像度">
+              <button type="button" class="seg-btn" data-res="original">元サイズ</button>
+              <button type="button" class="seg-btn" data-res="1080">1080p</button>
+              <button type="button" class="seg-btn active" data-res="720">720p</button>
+              <button type="button" class="seg-btn" data-res="480">480p</button>
+              <button type="button" class="seg-btn" data-res="360">360p</button>
+            </div>
+          </div>
+
+          <!-- 映像ビットレート -->
+          <div class="control-group">
+            <div class="control-header">
+              <label for="bitrateSlider" class="control-label">映像ビットレート（画質と容量）</label>
+              <span id="bitrateDisplay" class="control-value-tag">1.5 Mbps</span>
+            </div>
+            <input type="range" id="bitrateSlider" min="0.3" max="10.0" step="0.1" value="1.5">
+            <div class="slider-ticks">
+              <span>0.3 Mbps (軽量)</span>
+              <span>5.0 Mbps</span>
+              <span>10.0 Mbps (高画質)</span>
+            </div>
+          </div>
+
+          <!-- フレームレート -->
+          <div class="control-group">
+            <div class="control-header">
+              <span class="control-label">フレームレート</span>
+              <span id="fpsDisplay" class="control-value-tag">30 fps</span>
+            </div>
+            <div class="segmented" id="fpsSegmented" role="radiogroup" aria-label="フレームレート">
+              <button type="button" class="seg-btn active" data-fps="30">30 fps（滑らか）</button>
+              <button type="button" class="seg-btn" data-fps="24">24 fps（映画風）</button>
+              <button type="button" class="seg-btn" data-fps="15">15 fps（超軽量）</button>
+            </div>
+          </div>
+
+          <!-- 音声オプション -->
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-text-title" id="audioToggleTitle">音声を残す</div>
+              <div class="toggle-text-sub" id="audioToggleSub">音声あり (128 kbps) で出力します</div>
+            </div>
+            <label class="ios-switch" aria-label="音声を残す">
+              <input type="checkbox" id="audioToggle" checked>
+              <span class="ios-slider"></span>
+            </label>
+          </div>
+
+          <!-- 簡易トリミング -->
+          <div class="control-group">
+            <div class="control-header">
+              <span class="control-label">簡易トリミング（前後カット）</span>
+              <span id="trimLengthBadge" class="control-value-tag">0.0秒</span>
+            </div>
+            <div class="trim-box">
+              <div class="trim-item">
+                <div class="trim-top-row">
+                  <label for="trimStartRange" style="font-size:12.5px; color:var(--text-secondary);">開始時間（秒）</label>
+                  <div class="trim-inputs">
+                    <button type="button" id="setStartCurrentBtn" class="btn-mini">現在位置をセット</button>
+                    <input type="number" id="trimStartNum" class="num-input" min="0" step="0.1" value="0.0">
+                  </div>
+                </div>
+                <input type="range" id="trimStartRange" min="0" max="10" step="0.1" value="0">
+              </div>
+
+              <div class="trim-item">
+                <div class="trim-top-row">
+                  <label for="trimEndRange" style="font-size:12.5px; color:var(--text-secondary);">終了時間（秒）</label>
+                  <div class="trim-inputs">
+                    <button type="button" id="setEndCurrentBtn" class="btn-mini">現在位置をセット</button>
+                    <input type="number" id="trimEndNum" class="num-input" min="0" step="0.1" value="10.0">
+                  </div>
+                </div>
+                <input type="range" id="trimEndRange" min="0" max="10" step="0.1" value="10">
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- リアルタイム推定と実行ボタン -->
+      <section class="glass-card estimate-card">
+        <div class="estimate-main">
+          <div>
+            <div style="font-size:11.5px; color:var(--text-secondary); margin-bottom:2px;">推定出力サイズ</div>
+            <div class="estimate-sizes">
+              <span id="estOrigSize" class="est-orig">-- MB</span>
+              <span class="est-arrow">→</span>
+              <span id="estNewSize" class="est-target">-- MB</span>
+            </div>
+          </div>
+          <div id="estReductionPill" class="reduction-pill">--% 削減</div>
+        </div>
+
+        <div id="estMetaLine" class="estimate-meta-line">
+          <span>出力解像度: --</span>
+          <span>長さ: --</span>
+          <span>音声: あり</span>
+        </div>
+
+        <button type="button" id="startCompressBtn" class="btn-primary">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="4 14 10 14 10 20"></polyline>
+            <polyline points="20 10 14 10 14 4"></polyline>
+            <line x1="14" y1="10" x2="21" y2="3"></line>
+            <line x1="3" y1="21" x2="10" y2="14"></line>
+          </svg>
+          動画を圧縮する
+        </button>
+      </section>
+    </div>
+
+    <!-- ==================== STEP 3: 圧縮処理中画面 ==================== -->
+    <section id="stepProcessing" class="glass-card processing-wrap hidden">
+      <div class="live-canvas-frame">
+        <canvas id="procCanvas"></canvas>
+        <div class="live-badge">
+          <span class="pulse-dot"></span>
+          変換中
+        </div>
+      </div>
+
+      <div>
+        <div id="progressPercent" class="progress-percent">0%</div>
+        <div id="progressStatusText" style="font-size:13px; color:var(--text-secondary); margin-top:4px;">圧縮エンジンを準備中...</div>
+      </div>
+
+      <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBarTrack">
+        <div id="progressFill" class="progress-fill"></div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-tile">
+          <div class="stat-tile-label">経過時間</div>
+          <div id="statElapsed" class="stat-tile-val">00:00</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-tile-label">推定残り時間</div>
+          <div id="statRemaining" class="stat-tile-val">計算中...</div>
+        </div>
+      </div>
+
+      <div class="notice-banner">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; margin-top:1px;">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+          <line x1="12" y1="9" x2="12" y2="13"></line>
+          <line x1="12" y1="17" x2="12.01" y2="17"></line>
+        </svg>
+        <span>処理中は画面を閉じず、このままお待ちください（端末内で安全に処理します）</span>
+      </div>
+
+      <!-- まれにiOSで再生許可が切れた場合のフォールバックボタン -->
+      <button type="button" id="resumePlayFallbackBtn" class="btn-primary hidden">
+        タップして圧縮を開始
+      </button>
+
+      <button type="button" id="cancelCompressBtn" class="btn-danger-outline">
+        圧縮をキャンセル
+      </button>
+    </section>
+
+    <!-- ==================== STEP 4: 圧縮完了・結果画面 ==================== -->
+    <section id="stepResult" class="glass-card hidden">
+      <div class="result-hero">
+        <div class="result-check">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </div>
+        <h2 class="result-title">圧縮が完了しました</h2>
+        <p class="result-sub">下のボタンからiPhoneの写真アプリへ保存や共有ができます</p>
+      </div>
+
+      <div class="compare-card">
+        <div class="compare-row">
+          <div class="compare-sizes">
+            <span id="resBeforeSize" class="cmp-before">-- MB</span>
+            <span class="est-arrow">→</span>
+            <span id="resAfterSize" class="cmp-after">-- MB</span>
+          </div>
+          <div id="resReductionPill" class="reduction-pill">--% 削減</div>
+        </div>
+        <div class="result-meta-pills">
+          <span id="resResolutionPill" class="info-pill">-- × --</span>
+          <span id="resFormatPill" class="info-pill">MP4</span>
+          <span id="resDurationPill" class="info-pill">--:--</span>
+        </div>
+      </div>
+
+      <div class="video-stage">
+        <video id="resultPreview" class="video-player" playsinline webkit-playsinline controls preload="metadata"></video>
+      </div>
+
+      <div class="action-stack">
+        <button type="button" id="shareSaveBtn" class="btn-primary btn-success">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+            <polyline points="16 6 12 2 8 6"></polyline>
+            <line x1="12" y1="2" x2="12" y2="15"></line>
+          </svg>
+          iPhoneに保存 / 共有
+        </button>
+
+        <div class="action-sub-row">
+          <button type="button" id="downloadBtn" class="btn-secondary">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            ファイルをダウンロード
+          </button>
+
+          <button type="button" id="recompressBtn" class="btn-secondary">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="1 4 1 10 7 10"></polyline>
+              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+            </svg>
+            設定を変えて再圧縮
+          </button>
+        </div>
+
+        <button type="button" id="selectAnotherBtn" class="btn-secondary" style="width:100%; background:transparent; border-color:var(--border-subtle); color:var(--text-secondary);">
+          別の動画を選ぶ
+        </button>
+      </div>
+    </section>
+
+    <!-- フッター -->
+    <footer class="app-footer">
+      プライバシー保護：選択した動画は外部サーバーへ一切アップロードされず、<br>
+      お使いの端末（ブラウザ）内のみで安全に圧縮処理されます。
+    </footer>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toastContainer" class="toast-container" aria-live="polite">
+    <div id="toastMessage" class="toast-box"></div>
+  </div>
+
+  <script>
+    /**
+     * VideoSlim — iPhone (iOS Safari) 対応 ブラウザ完結型動画圧縮アプリ
+     * 外部ライブラリ・CDN不使用。HTML5 Canvas + Web Audio API + MediaRecorder で端末内エンコードを実現。
+     */
+    (function () {
+      'use strict';
+
+      /* ========================================================================
+         1. アプリケーション状態とプリセット定義
+         ======================================================================== */
+      const PRESETS = {
+        sns: {
+          label: 'LINE・SNS向け',
+          maxRes: '720',
+          bitrate: 1.5,
+          fps: 30,
+          includeAudio: true
+        },
+        balanced: {
+          label: 'バランス',
+          maxRes: '1080',
+          bitrate: 3.0,
+          fps: 30,
+          includeAudio: true
+        },
+        ultra: {
+          label: '超軽量',
+          maxRes: '480',
+          bitrate: 0.8,
+          fps: 24,
+          includeAudio: true
+        }
+      };
+
+      // MediaRecorder で優先的に試す MIME タイプ一覧（iOS Safari の MP4 を最優先）
+      const MIME_CANDIDATES = [
+        'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+        'video/mp4;codecs=avc1',
+        'video/mp4',
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm'
+      ];
+
+      const AUDIO_BITRATE_BPS = 128000;
+
+      const state = {
+        // 元動画情報
+        file: null,
+        sourceUrl: null,
+        origWidth: 0,
+        origHeight: 0,
+        origDuration: 0,
+        origSizeBytes: 0,
+
+        // 圧縮設定
+        activePreset: 'sns',
+        maxRes: '720',       // 'original' | '1080' | '720' | '480' | '360'
+        bitrateMbps: 1.5,    // 0.3 〜 10.0
+        fps: 30,             // 30 | 24 | 15
+        includeAudio: true,
+        trimStart: 0,
+        trimEnd: 0,
+
+        // 処理状態
+        isProcessing: false,
+        cancelRequested: false,
+        activeCleanup: null,
+
+        // 圧縮結果
+        outputBlob: null,
+        outputUrl: null,
+        outputMime: 'video/mp4',
+        outputExt: 'mp4',
+        outputFileName: 'compressed.mp4',
+        outputWidth: 0,
+        outputHeight: 0,
+        outputDuration: 0
+      };
+
+      /* ========================================================================
+         2. DOM 要素参照
+         ======================================================================== */
+      const el = {
+        errorBanner: document.getElementById('errorBanner'),
+        errorMessage: document.getElementById('errorMessage'),
+        closeErrorBtn: document.getElementById('closeErrorBtn'),
+
+        videoFileInput: document.getElementById('videoFileInput'),
+        dropZone: document.getElementById('dropZone'),
+
+        stepSelect: document.getElementById('stepSelect'),
+        stepConfig: document.getElementById('stepConfig'),
+        stepProcessing: document.getElementById('stepProcessing'),
+        stepResult: document.getElementById('stepResult'),
+
+        // Step 2
+        origFileName: document.getElementById('origFileName'),
+        changeFileBtn: document.getElementById('changeFileBtn'),
+        sourcePreview: document.getElementById('sourcePreview'),
+        metaSize: document.getElementById('metaSize'),
+        metaResolution: document.getElementById('metaResolution'),
+        metaDuration: document.getElementById('metaDuration'),
+        metaBitrate: document.getElementById('metaBitrate'),
+
+        presetGrid: document.getElementById('presetGrid'),
+        customAccordionBtn: document.getElementById('customAccordionBtn'),
+        customAccordionBody: document.getElementById('customAccordionBody'),
+        customSummaryText: document.getElementById('customSummaryText'),
+
+        resSegmented: document.getElementById('resSegmented'),
+        outResBadge: document.getElementById('outResBadge'),
+        bitrateSlider: document.getElementById('bitrateSlider'),
+        bitrateDisplay: document.getElementById('bitrateDisplay'),
+        fpsSegmented: document.getElementById('fpsSegmented'),
+        fpsDisplay: document.getElementById('fpsDisplay'),
+        audioToggle: document.getElementById('audioToggle'),
+        audioToggleTitle: document.getElementById('audioToggleTitle'),
+        audioToggleSub: document.getElementById('audioToggleSub'),
+
+        trimLengthBadge: document.getElementById('trimLengthBadge'),
+        trimStartRange: document.getElementById('trimStartRange'),
+        trimStartNum: document.getElementById('trimStartNum'),
+        trimEndRange: document.getElementById('trimEndRange'),
+        trimEndNum: document.getElementById('trimEndNum'),
+        setStartCurrentBtn: document.getElementById('setStartCurrentBtn'),
+        setEndCurrentBtn: document.getElementById('setEndCurrentBtn'),
+
+        estOrigSize: document.getElementById('estOrigSize'),
+        estNewSize: document.getElementById('estNewSize'),
+        estReductionPill: document.getElementById('estReductionPill'),
+        estMetaLine: document.getElementById('estMetaLine'),
+        startCompressBtn: document.getElementById('startCompressBtn'),
+
+        // Step 3
+        procCanvas: document.getElementById('procCanvas'),
+        progressPercent: document.getElementById('progressPercent'),
+        progressStatusText: document.getElementById('progressStatusText'),
+        progressBarTrack: document.getElementById('progressBarTrack'),
+        progressFill: document.getElementById('progressFill'),
+        statElapsed: document.getElementById('statElapsed'),
+        statRemaining: document.getElementById('statRemaining'),
+        resumePlayFallbackBtn: document.getElementById('resumePlayFallbackBtn'),
+        cancelCompressBtn: document.getElementById('cancelCompressBtn'),
+
+        // Step 4
+        resBeforeSize: document.getElementById('resBeforeSize'),
+        resAfterSize: document.getElementById('resAfterSize'),
+        resReductionPill: document.getElementById('resReductionPill'),
+        resResolutionPill: document.getElementById('resResolutionPill'),
+        resFormatPill: document.getElementById('resFormatPill'),
+        resDurationPill: document.getElementById('resDurationPill'),
+        resultPreview: document.getElementById('resultPreview'),
+        shareSaveBtn: document.getElementById('shareSaveBtn'),
+        downloadBtn: document.getElementById('downloadBtn'),
+        recompressBtn: document.getElementById('recompressBtn'),
+        selectAnotherBtn: document.getElementById('selectAnotherBtn'),
+
+        // Toast
+        toastContainer: document.getElementById('toastContainer'),
+        toastMessage: document.getElementById('toastMessage')
+      };
+
+      /* ========================================================================
+         3. ユーティリティ関数
+         ======================================================================== */
+      let toastTimer = null;
+
+      function showToast(message, durationMs = 2600) {
+        el.toastMessage.textContent = message;
+        el.toastContainer.classList.add('show');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toastContainer.classList.remove('show');
+        }, durationMs);
+      }
+
+      function showError(message) {
+        el.errorMessage.textContent = message;
+        el.errorBanner.classList.remove('hidden');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function hideError() {
+        el.errorBanner.classList.add('hidden');
+      }
+
+      function formatMB(bytes) {
+        if (!Number.isFinite(bytes) || bytes < 0) return '-- MB';
+        const mb = bytes / (1024 * 1024);
+        if (mb < 0.1) return `${(bytes / 1024).toFixed(0)} KB`;
+        return `${mb.toFixed(mb >= 100 ? 1 : 2)} MB`;
+      }
+
+      function formatDurationClock(sec) {
+        if (!Number.isFinite(sec) || sec < 0) return '00:00';
+        const total = Math.round(sec);
+        const h = Math.floor(total / 3600);
+        const m = Math.floor((total % 3600) / 60);
+        const s = total % 60;
+        const pad = (n) => String(n).padStart(2, '0');
+        return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+      }
+
+      /**
+       * エンコーダ互換性のため、幅・高さを必ず2以上の偶数に丸めつつ
+       * 元解像度より大きくならないように長辺基準でリサイズ計算する
+       */
+      function calculateTargetDimensions(origW, origH, maxResSetting) {
+        if (!origW || !origH) return { width: 0, height: 0 };
+        let scale = 1;
+        if (maxResSetting !== 'original') {
+          const targetLongSide = parseInt(maxResSetting, 10);
+          const origLongSide = Math.max(origW, origH);
+          if (origLongSide > targetLongSide) {
+            scale = targetLongSide / origLongSide;
+          }
+        }
+        const width = Math.max(2, Math.round((origW * scale) / 2) * 2);
+        const height = Math.max(2, Math.round((origH * scale) / 2) * 2);
+        return { width, height };
+      }
+
+      /**
+       * 対応している最優先の MediaRecorder MIME タイプを返す
+       */
+      function detectSupportedMimeType() {
+        if (typeof window.MediaRecorder === 'undefined') {
+          return null;
+        }
+        if (typeof MediaRecorder.isTypeSupported !== 'function') {
+          return '';
+        }
+        for (const mime of MIME_CANDIDATES) {
+          try {
+            if (MediaRecorder.isTypeSupported(mime)) {
+              return mime;
+            }
+          } catch (_) {
+            // チェック自体が例外を投げるブラウザ環境を安全にスキップ
+          }
+        }
+        return '';
+      }
+
+      /**
+       * 表示ステップを切り替える
+       */
+      function setStep(stepName) {
+        el.stepSelect.classList.toggle('hidden', stepName !== 'select');
+        el.stepConfig.classList.toggle('hidden', stepName !== 'config');
+        el.stepProcessing.classList.toggle('hidden', stepName !== 'processing');
+        el.stepResult.classList.toggle('hidden', stepName !== 'result');
+      }
+
+      /**
+       * 出力ファイル名を生成（例: IMG_1234_slim.mp4）
+       */
+      function buildOutputFileName(origName, ext) {
+        const base = (origName || 'video')
+          .replace(/\.[^/.]+$/, '')
+          .replace(/[\\/:*?"<>|]/g, '_')
+          .slice(0, 60);
+        return `${base}_slim.${ext}`;
+      }
+
+      /**
+       * 圧縮後の Blob URL を安全に解放
+       */
+      function revokeOutputUrl() {
+        if (state.outputUrl) {
+          URL.revokeObjectURL(state.outputUrl);
+          state.outputUrl = null;
+        }
+        state.outputBlob = null;
+      }
+
+      /* ========================================================================
+         4. ブラウザ互換性チェック（起動時）
+         ======================================================================== */
+      function checkBrowserSupport() {
+        const testCanvas = document.createElement('canvas');
+        const hasCapture = typeof testCanvas.captureStream === 'function';
+        const hasRecorder = typeof window.MediaRecorder !== 'undefined';
+
+        if (!hasCapture || !hasRecorder) {
+          showError(
+            'お使いのブラウザは動画圧縮に必要な機能（MediaRecorder / Canvas captureStream）に対応していません。iPhoneの場合は最新のiOS Safariで開いてください。'
+          );
+          return false;
+        }
+        return true;
+      }
+
+      /* ========================================================================
+         5. 動画選択とメタデータ読み込み
+         ======================================================================== */
+      function handleFileSelected(file) {
+        hideError();
+        if (!file) return;
+
+        // 動画ファイルか簡易チェック（iOSでtypeが空の場合もあるため拡張子も許容）
+        const isVideoMime = file.type && file.type.startsWith('video/');
+        const isVideoExt = /\.(mp4|mov|m4v|webm|mkv|avi|3gp|mts)$/i.test(file.name || '');
+        if (!isVideoMime && !isVideoExt) {
+          showError('動画ファイルを選択してください（MP4 / MOV / M4V / WebM などに対応しています）。');
+          return;
+        }
+
+        // 前回のリソースを解放
+        if (state.sourceUrl) {
+          URL.revokeObjectURL(state.sourceUrl);
+          state.sourceUrl = null;
+        }
+        revokeOutputUrl();
+
+        state.file = file;
+        state.origSizeBytes = file.size;
+        state.sourceUrl = URL.createObjectURL(file);
+
+        // プレビュー動画にセットしてメタデータを読み込む
+        const video = el.sourcePreview;
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+
+        const onLoadedMetadata = () => {
+          cleanupListeners();
+          const w = video.videoWidth;
+          const h = video.videoHeight;
+          const d = video.duration;
+
+          if (!w || !h || !Number.isFinite(d) || d <= 0) {
+            showError('動画の情報（解像度や再生時間）を読み取れませんでした。別の動画をお試しください。');
+            return;
+          }
+
+          state.origWidth = w;
+          state.origHeight = h;
+          state.origDuration = d;
+
+          // トリミング範囲を初期化
+          state.trimStart = 0;
+          state.trimEnd = Math.round(d * 10) / 10;
+          if (state.trimEnd > d) state.trimEnd = d;
+
+          // UIへメタデータ反映
+          el.origFileName.textContent = file.name || '選択した動画';
+          el.metaSize.textContent = formatMB(file.size);
+          el.metaResolution.textContent = `${w} × ${h}`;
+          el.metaDuration.textContent = formatDurationClock(d);
+
+          const avgBitrateMbps = (file.size * 8) / d / 1_000_000;
+          el.metaBitrate.textContent = `${avgBitrateMbps.toFixed(2)} Mbps`;
+
+          // トリミングスライダー上限設定
+          const maxSec = Number(d.toFixed(1));
+          el.trimStartRange.min = '0';
+          el.trimStartRange.max = String(maxSec);
+          el.trimEndRange.min = '0';
+          el.trimEndRange.max = String(maxSec);
+          el.trimStartNum.max = String(maxSec);
+          el.trimEndNum.max = String(maxSec);
+
+          syncTrimUI();
+          updateSettingsUI();
+          setStep('config');
+          showToast('動画を読み込みました');
+        };
+
+        const onError = () => {
+          cleanupListeners();
+          showError('この動画形式はこのブラウザで再生・読み込みできませんでした。標準のカメラ動画（MOV/MP4）をお試しください。');
+        };
+
+        const cleanupListeners = () => {
+          video.removeEventListener('loadedmetadata', onLoadedMetadata);
+          video.removeEventListener('error', onError);
+        };
+
+        video.addEventListener('loadedmetadata', onLoadedMetadata);
+        video.addEventListener('error', onError);
+        video.src = state.sourceUrl;
+        video.load();
+      }
+
+      /* ========================================================================
+         6. プリセット・カスタム設定とリアルタイム推定計算
+         ======================================================================== */
+      function applyPreset(presetKey) {
+        const preset = PRESETS[presetKey];
+        if (!preset) return;
+
+        state.activePreset = presetKey;
+        state.maxRes = preset.maxRes;
+        state.bitrateMbps = preset.bitrate;
+        state.fps = preset.fps;
+        state.includeAudio = preset.includeAudio;
+
+        updateSettingsUI();
+      }
+
+      function detectMatchingPreset() {
+        for (const [key, p] of Object.entries(PRESETS)) {
+          if (
+            state.maxRes === p.maxRes &&
+            Math.abs(state.bitrateMbps - p.bitrate) < 0.01 &&
+            state.fps === p.fps &&
+            state.includeAudio === p.includeAudio
+          ) {
+            return key;
+          }
+        }
+        return null;
+      }
+
+      function syncTrimUI() {
+        const s = Number(state.trimStart.toFixed(1));
+        const e = Number(state.trimEnd.toFixed(1));
+        el.trimStartRange.value = String(s);
+        el.trimStartNum.value = s.toFixed(1);
+        el.trimEndRange.value = String(e);
+        el.trimEndNum.value = e.toFixed(1);
+
+        const len = Math.max(0.1, e - s);
+        el.trimLengthBadge.textContent = `${len.toFixed(1)}秒`;
+      }
+
+      function updateSettingsUI() {
+        // プリセットボタンのハイライト同期
+        state.activePreset = detectMatchingPreset();
+        const presetBtns = el.presetGrid.querySelectorAll('.preset-btn');
+        presetBtns.forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.preset === state.activePreset);
+        });
+
+        // 解像度セグメント
+        el.resSegmented.querySelectorAll('.seg-btn').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.res === state.maxRes);
+        });
+
+        const dims = calculateTargetDimensions(state.origWidth, state.origHeight, state.maxRes);
+        el.outResBadge.textContent = dims.width ? `${dims.width} × ${dims.height}` : '-- × --';
+
+        // ビットレート
+        el.bitrateSlider.value = String(state.bitrateMbps);
+        el.bitrateDisplay.textContent = `${state.bitrateMbps.toFixed(1)} Mbps`;
+
+        // FPS
+        el.fpsSegmented.querySelectorAll('.seg-btn').forEach((btn) => {
+          btn.classList.toggle('active', Number(btn.dataset.fps) === state.fps);
+        });
+        el.fpsDisplay.textContent = `${state.fps} fps`;
+
+        // 音声トグル
+        el.audioToggle.checked = state.includeAudio;
+        el.audioToggleTitle.textContent = state.includeAudio ? '音声を残す' : '無音にする（さらに軽量）';
+        el.audioToggleSub.textContent = state.includeAudio
+          ? '音声あり (128 kbps) で出力します'
+          : '音声トラックを除外して容量を節約します';
+
+        // アコーディオン要約テキスト
+        const resLabel = state.maxRes === 'original' ? '元解像度' : `${state.maxRes}p`;
+        el.customSummaryText.textContent = `${resLabel} · ${state.bitrateMbps.toFixed(1)}Mbps · ${state.fps}fps`;
+
+        // 推定出力サイズと削減率のリアルタイム計算
+        updateEstimate();
+      }
+
+      function updateEstimate() {
+        if (!state.origSizeBytes || !state.origDuration) return;
+
+        const targetDuration = Math.max(0.1, state.trimEnd - state.trimStart);
+        const videoBps = state.bitrateMbps * 1_000_000;
+        const audioBps = state.includeAudio ? AUDIO_BITRATE_BPS : 0;
+        // MP4/WebMコンテナのオーバーヘッドとして約3%を加味
+        const estBytes = ((videoBps + audioBps) * targetDuration / 8) * 1.03;
+
+        const reductionPct = Math.round((1 - estBytes / state.origSizeBytes) * 100);
+        const dims = calculateTargetDimensions(state.origWidth, state.origHeight, state.maxRes);
+
+        el.estOrigSize.textContent = formatMB(state.origSizeBytes);
+        el.estNewSize.textContent = `約 ${formatMB(estBytes)}`;
+
+        if (reductionPct >= 0) {
+          el.estReductionPill.textContent = `約 ${reductionPct}% 削減`;
+          el.estReductionPill.classList.remove('warn');
+        } else {
+          el.estReductionPill.textContent = `約 +${Math.abs(reductionPct)}% 増加`;
+          el.estReductionPill.classList.add('warn');
+        }
+
+        const trimmedNote =
+          state.trimStart > 0.05 || state.trimEnd < state.origDuration - 0.1
+            ? ` (トリミング済)`
+            : '';
+
+        el.estMetaLine.innerHTML =
+          `<span>出力解像度: ${dims.width}×${dims.height}</span>` +
+          `<span>長さ: ${formatDurationClock(targetDuration)}${trimmedNote}</span>` +
+          `<span>音声: ${state.includeAudio ? 'あり' : 'なし'}</span>`;
+      }
+
+      /* ========================================================================
+         7. iPhone Safari 対応 圧縮エンジン（ブラウザ内完結）
+         ======================================================================== */
+      async function startCompression() {
+        hideError();
+        if (state.isProcessing || !state.sourceUrl) return;
+
+        const mimeType = detectSupportedMimeType();
+        if (mimeType === null) {
+          showError('このブラウザは MediaRecorder に対応していないため圧縮できません。最新のiOS Safariをお試しください。');
+          return;
+        }
+
+        // プレビュー側の動画が再生中なら止める
+        el.sourcePreview.pause();
+        revokeOutputUrl();
+
+        state.isProcessing = true;
+        state.cancelRequested = false;
+
+        // 出力解像度（必ず偶数）
+        const { width: outW, height: outH } = calculateTargetDimensions(
+          state.origWidth,
+          state.origHeight,
+          state.maxRes
+        );
+        const startSec = Math.max(0, Math.min(state.trimStart, state.origDuration - 0.1));
+        const endSec = Math.max(startSec + 0.1, Math.min(state.trimEnd, state.origDuration));
+        const targetDuration = endSec - startSec;
+        const fps = state.fps;
+        const videoBps = Math.round(state.bitrateMbps * 1_000_000);
+        const includeAudio = state.includeAudio;
+
+        // 処理画面へ切り替え
+        setStep('processing');
+        el.resumePlayFallbackBtn.classList.add('hidden');
+        updateProgressUI(0, 0, null, '圧縮エンジンを初期化中...');
+
+        // 変換用キャンバス（画面上にライブミニプレビューとしても表示）
+        const canvas = el.procCanvas;
+        canvas.width = outW;
+        canvas.height = outH;
+        const ctx = canvas.getContext('2d', { alpha: false });
+
+        // リソース管理用変数
+        let procVideo = null;
+        let audioCtx = null;
+        let sourceNode = null;
+        let destNode = null;
+        let canvasStream = null;
+        let combinedStream = null;
+        let mediaRecorder = null;
+        let wakeLock = null;
+        let rafId = null;
+        let isCleanedUp = false;
+
+        // すべてのリソースを確実に解放するクリーンアップ関数
+        const cleanupResources = async () => {
+          if (isCleanedUp) return;
+          isCleanedUp = true;
+
+          if (rafId !== null) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+          }
+
+          if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+            try { mediaRecorder.stop(); } catch (_) {}
+          }
+
+          if (combinedStream) {
+            combinedStream.getTracks().forEach((t) => {
+              try { t.stop(); } catch (_) {}
+            });
+          }
+          if (canvasStream) {
+            canvasStream.getTracks().forEach((t) => {
+              try { t.stop(); } catch (_) {}
+            });
+          }
+
+          if (sourceNode) {
+            try { sourceNode.disconnect(); } catch (_) {}
+          }
+          if (audioCtx && audioCtx.state !== 'closed') {
+            try { await audioCtx.close(); } catch (_) {}
+          }
+
+          if (procVideo) {
+            try {
+              procVideo.pause();
+              procVideo.removeAttribute('src');
+              procVideo.load();
+              if (procVideo.parentNode) {
+                procVideo.parentNode.removeChild(procVideo);
+              }
+            } catch (_) {}
+          }
+
+          if (wakeLock) {
+            try { await wakeLock.release(); } catch (_) {}
+            wakeLock = null;
+          }
+
+          state.isProcessing = false;
+          state.activeCleanup = null;
+        };
+
+        state.activeCleanup = cleanupResources;
+
+        try {
+          // 1) ユーザークリックの同期コンテキスト内で AudioContext を生成・resume()
+          if (includeAudio) {
+            const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtxClass) {
+              audioCtx = new AudioCtxClass();
+              // iOS Safari対策: クリックイベント直後に resume を開始
+              if (audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+              }
+            }
+          }
+
+          // 2) 画面スリープ防止（Wake Lock API・対応端末のみ）
+          if ('wakeLock' in navigator && navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+            try {
+              wakeLock = await navigator.wakeLock.request('screen');
+            } catch (_) {
+              // バッテリー節約モードや非対応環境では無視して続行
+            }
+          }
+
+          // 3) 圧縮専用の新しい <video> 要素を毎回動的に生成
+          //    （Web Audio API の createMediaElementSource 再利用エラーを完全に防止）
+          procVideo = document.createElement('video');
+          procVideo.className = 'offscreen-proc-video';
+          procVideo.playsInline = true;
+          procVideo.setAttribute('playsinline', '');
+          procVideo.setAttribute('webkit-playsinline', '');
+          procVideo.preload = 'auto';
+          procVideo.crossOrigin = 'anonymous';
+          // 音声ありの場合は muted = false（AudioContext 経由で出力先をスピーカーに繋がないため無音のまま音声抽出可能）
+          // 無音設定の場合は muted = true にして再生負荷と互換性を最適化
+          procVideo.muted = !includeAudio;
+          procVideo.src = state.sourceUrl;
+          document.body.appendChild(procVideo);
+
+          // 動画読み込み待機
+          await waitForVideoReady(procVideo);
+          if (state.cancelRequested) {
+            await cleanupResources();
+            return;
+          }
+
+          // 4) 開始時刻（trimStart）へシーク
+          if (startSec > 0.02) {
+            updateProgressUI(0, 0, null, '開始位置へ移動中...');
+            await seekVideo(procVideo, startSec);
+            if (state.cancelRequested) {
+              await cleanupResources();
+              return;
+            }
+          }
+
+          // 最初の1フレームをキャンバスに描画しておく
+          ctx.drawImage(procVideo, 0, 0, outW, outH);
+
+          // 5) Canvas ストリームと音声ストリームを合成
+          canvasStream = canvas.captureStream(fps);
+          const tracks = [...canvasStream.getVideoTracks()];
+
+          if (includeAudio && audioCtx) {
+            try {
+              if (audioCtx.state === 'suspended') {
+                await audioCtx.resume();
+              }
+              sourceNode = audioCtx.createMediaElementSource(procVideo);
+              destNode = audioCtx.createMediaStreamDestination();
+              // 注意: スピーカーから音が出ないよう audioCtx.destination には接続しない
+              sourceNode.connect(destNode);
+              destNode.stream.getAudioTracks().forEach((track) => {
+                tracks.push(track);
+              });
+            } catch (audioErr) {
+              // 万が一オーディオ接続に失敗した場合は映像のみで安全にフォールバック
+              console.warn('Audio routing fallback:', audioErr);
+            }
+          }
+
+          combinedStream = new MediaStream(tracks);
+
+          // 6) MediaRecorder の構築
+          const recorderOptions = {
+            videoBitsPerSecond: videoBps
+          };
+          if (includeAudio) {
+            recorderOptions.audioBitsPerSecond = AUDIO_BITRATE_BPS;
+          }
+          if (mimeType) {
+            recorderOptions.mimeType = mimeType;
+          }
+
+          try {
+            mediaRecorder = new MediaRecorder(combinedStream, recorderOptions);
+          } catch (_) {
+            // 詳細オプションが弾かれた場合は最小構成で再試行
+            const fallbackOpts = mimeType ? { mimeType, videoBitsPerSecond: videoBps } : { videoBitsPerSecond: videoBps };
+            mediaRecorder = new MediaRecorder(combinedStream, fallbackOpts);
+          }
+
+          const recordedChunks = [];
+          let recorderError = null;
+
+          mediaRecorder.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) {
+              recordedChunks.push(ev.data);
+            }
+          };
+
+          mediaRecorder.onerror = (ev) => {
+            recorderError = ev.error || new Error('録画処理中にエラーが発生しました。');
+          };
+
+          const stoppedPromise = new Promise((resolve) => {
+            mediaRecorder.onstop = () => resolve();
+          });
+
+          // 7) 動画の再生開始（iOS Safari で万が一再生ブロックされた場合はワンタップ再開ボタンを出す）
+          procVideo.playbackRate = 1.0;
+          try {
+            await procVideo.play();
+          } catch (playErr) {
+            if (playErr && playErr.name === 'NotAllowedError') {
+              await waitForUserTapToPlay(procVideo, audioCtx);
+            } else {
+              throw playErr;
+            }
+          }
+
+          if (state.cancelRequested) {
+            await cleanupResources();
+            return;
+          }
+
+          // 8) 録画スタート＆描画ループ開始
+          updateProgressUI(0, 0, targetDuration, '圧縮処理を実行中...');
+          mediaRecorder.start(1000);
+
+          const startWallMs = performance.now();
+          const frameIntervalMs = 1000 / fps;
+          let lastDrawMs = 0;
+
+          await new Promise((resolveLoop, rejectLoop) => {
+            const onVideoEnded = () => {
+              finishLoop();
+            };
+            const onVideoErr = () => {
+              procVideo.removeEventListener('ended', onVideoEnded);
+              procVideo.removeEventListener('error', onVideoErr);
+              rejectLoop(new Error('動画の再生中にエラーが発生しました。'));
+            };
+
+            const finishLoop = () => {
+              procVideo.removeEventListener('ended', onVideoEnded);
+              procVideo.removeEventListener('error', onVideoErr);
+              if (rafId !== null) {
+                cancelAnimationFrame(rafId);
+                rafId = null;
+              }
+              resolveLoop();
+            };
+
+            procVideo.addEventListener('ended', onVideoEnded);
+            procVideo.addEventListener('error', onVideoErr);
+
+            const drawStep = (nowMs) => {
+              if (state.cancelRequested) {
+                finishLoop();
+                return;
+              }
+              if (recorderError) {
+                procVideo.removeEventListener('ended', onVideoEnded);
+                procVideo.removeEventListener('error', onVideoErr);
+                rejectLoop(recorderError);
+                return;
+              }
+
+              // 設定FPSに合わせてキャンバスへフレーム描画
+              if (nowMs - lastDrawMs >= frameIntervalMs * 0.85) {
+                if (procVideo.readyState >= 2) {
+                  ctx.drawImage(procVideo, 0, 0, outW, outH);
+                  lastDrawMs = nowMs;
+                }
+              }
+
+              // 進捗と残り時間の更新
+              const currentMediaTime = procVideo.currentTime;
+              const mediaElapsed = Math.max(0, currentMediaTime - startSec);
+              const pct = Math.min(100, (mediaElapsed / targetDuration) * 100);
+              const wallElapsedSec = (nowMs - startWallMs) / 1000;
+
+              let remainingSec = null;
+              if (pct > 1.5) {
+                remainingSec = Math.max(0, (wallElapsedSec / (pct / 100)) - wallElapsedSec);
+              } else {
+                remainingSec = Math.max(0, targetDuration - mediaElapsed);
+              }
+
+              updateProgressUI(pct, wallElapsedSec, remainingSec, '圧縮処理を実行中...');
+
+              // 終了時刻に達したら完了
+              if (procVideo.ended || currentMediaTime >= endSec - 0.03) {
+                // 最終フレームを描画して終了
+                if (procVideo.readyState >= 2) {
+                  ctx.drawImage(procVideo, 0, 0, outW, outH);
+                }
+                finishLoop();
+                return;
+              }
+
+              rafId = requestAnimationFrame(drawStep);
+            };
+
+            rafId = requestAnimationFrame(drawStep);
+          });
+
+          // キャンセルチェック
+          if (state.cancelRequested) {
+            await cleanupResources();
+            return;
+          }
+
+          // 9) 録画停止とデータ確定
+          updateProgressUI(99, (performance.now() - startWallMs) / 1000, 0, 'ファイルを作成中...');
+          procVideo.pause();
+
+          if (mediaRecorder.state !== 'inactive') {
+            try { mediaRecorder.requestData(); } catch (_) {}
+            mediaRecorder.stop();
+          }
+          await stoppedPromise;
+
+          if (recorderError) {
+            throw recorderError;
+          }
+
+          const finalMime = (mediaRecorder.mimeType || mimeType || 'video/mp4').split(';')[0];
+          const isWebm = finalMime.includes('webm');
+          const finalExt = isWebm ? 'webm' : 'mp4';
+          const outputBlob = new Blob(recordedChunks, { type: finalMime });
+
+          if (!outputBlob || outputBlob.size === 0) {
+            throw new Error('圧縮ファイルが空（0バイト）になりました。設定を変更して再度お試しください。');
+          }
+
+          // 結果をステートへ保存
+          state.outputBlob = outputBlob;
+          state.outputMime = finalMime;
+          state.outputExt = finalExt;
+          state.outputFileName = buildOutputFileName(state.file.name, finalExt);
+          state.outputUrl = URL.createObjectURL(outputBlob);
+          state.outputWidth = outW;
+          state.outputHeight = outH;
+          state.outputDuration = targetDuration;
+
+          await cleanupResources();
+          renderResultView();
+          setStep('result');
+          showToast('動画の圧縮が完了しました！');
+
+        } catch (err) {
+          console.error('Compression error:', err);
+          await cleanupResources();
+          if (!state.cancelRequested) {
+            setStep('config');
+            showError(
+              `圧縮中にエラーが発生しました: ${err && err.message ? err.message : '不明なエラーです。解像度やビットレートを下げてお試しください。'}`
+            );
+          }
+        }
+      }
+
+      /**
+       * 動画の再生準備完了を待つヘルパー
+       */
+      function waitForVideoReady(video) {
+        return new Promise((resolve, reject) => {
+          if (video.readyState >= 2) {
+            resolve();
+            return;
+          }
+          const timeoutId = setTimeout(() => {
+            cleanup();
+            reject(new Error('動画の読み込みがタイムアウトしました。'));
+          }, 25000);
+
+          const onReady = () => {
+            cleanup();
+            resolve();
+          };
+          const onErr = () => {
+            cleanup();
+            reject(new Error('圧縮用動画の読み込みに失敗しました。'));
+          };
+          const cleanup = () => {
+            clearTimeout(timeoutId);
+            video.removeEventListener('loadeddata', onReady);
+            video.removeEventListener('canplay', onReady);
+            video.removeEventListener('error', onErr);
+          };
+
+          video.addEventListener('loadeddata', onReady);
+          video.addEventListener('canplay', onReady);
+          video.addEventListener('error', onErr);
+          video.load();
+        });
+      }
+
+      /**
+       * 指定時刻へのシーク完了を待つヘルパー
+       */
+      function seekVideo(video, targetSec) {
+        return new Promise((resolve) => {
+          if (Math.abs(video.currentTime - targetSec) < 0.05) {
+            resolve();
+            return;
+          }
+          const timeoutId = setTimeout(() => {
+            video.removeEventListener('seeked', onSeeked);
+            resolve();
+          }, 6000);
+
+          const onSeeked = () => {
+            clearTimeout(timeoutId);
+            video.removeEventListener('seeked', onSeeked);
+            resolve();
+          };
+          video.addEventListener('seeked', onSeeked);
+          video.currentTime = targetSec;
+        });
+      }
+
+      /**
+       * iOS Safari で自動再生制限に引っかかった際、ユーザーにワンタップを促すフォールバック
+       */
+      function waitForUserTapToPlay(procVideo, audioCtx) {
+        return new Promise((resolve, reject) => {
+          el.progressStatusText.textContent = '下のボタンをタップして圧縮を開始してください';
+          el.resumePlayFallbackBtn.classList.remove('hidden');
+
+          const onTap = async () => {
+            el.resumePlayFallbackBtn.removeEventListener('click', onTap);
+            el.resumePlayFallbackBtn.classList.add('hidden');
+            try {
+              if (audioCtx && audioCtx.state === 'suspended') {
+                await audioCtx.resume();
+              }
+              await procVideo.play();
+              resolve();
+            } catch (e) {
+              reject(e);
+            }
+          };
+
+          el.resumePlayFallbackBtn.addEventListener('click', onTap);
+        });
+      }
+
+      function updateProgressUI(pct, elapsedSec, remainingSec, statusText) {
+        const clamped = Math.max(0, Math.min(100, pct));
+        el.progressPercent.textContent = `${Math.round(clamped)}%`;
+        el.progressFill.style.width = `${clamped.toFixed(1)}%`;
+        el.progressBarTrack.setAttribute('aria-valuenow', String(Math.round(clamped)));
+        el.statElapsed.textContent = formatDurationClock(elapsedSec);
+        el.statRemaining.textContent =
+          remainingSec === null ? '計算中...' : formatDurationClock(remainingSec);
+        if (statusText) {
+          el.progressStatusText.textContent = statusText;
+        }
+      }
+
+      async function cancelCompression() {
+        if (!state.isProcessing) return;
+        state.cancelRequested = true;
+        el.resumePlayFallbackBtn.classList.add('hidden');
+        if (typeof state.activeCleanup === 'function') {
+          await state.activeCleanup();
+        }
+        setStep('config');
+        showToast('圧縮をキャンセルしました');
+      }
+
+      /* ========================================================================
+         8. 完了結果の表示と iPhone向け保存・共有（Web Share API）
+         ======================================================================== */
+      function renderResultView() {
+        const before = state.origSizeBytes;
+        const after = state.outputBlob.size;
+        const pct = Math.round((1 - after / before) * 100);
+
+        el.resBeforeSize.textContent = formatMB(before);
+        el.resAfterSize.textContent = formatMB(after);
+
+        if (pct >= 0) {
+          el.resReductionPill.textContent = `${pct}% 削減`;
+          el.resReductionPill.classList.remove('warn');
+        } else {
+          el.resReductionPill.textContent = `+${Math.abs(pct)}% 増加`;
+          el.resReductionPill.classList.add('warn');
+        }
+
+        el.resResolutionPill.textContent = `${state.outputWidth} × ${state.outputHeight}`;
+        el.resFormatPill.textContent = state.outputExt.toUpperCase();
+        el.resDurationPill.textContent = formatDurationClock(state.outputDuration);
+
+        // 結果プレビューをセット
+        el.resultPreview.pause();
+        el.resultPreview.src = state.outputUrl;
+        el.resultPreview.load();
+      }
+
+      /**
+       * iOS 共有シート経由で「ビデオを保存」やLINE送信を行う
+       * 非対応ブラウザの場合は自動でファイルダウンロードにフォールバック
+       */
+      async function shareOrSaveVideo() {
+        if (!state.outputBlob) return;
+
+        try {
+          const shareFile = new File([state.outputBlob], state.outputFileName, {
+            type: state.outputMime
+          });
+
+          const canFileShare =
+            typeof navigator.share === 'function' &&
+            typeof navigator.canShare === 'function' &&
+            navigator.canShare({ files: [shareFile] });
+
+          if (canFileShare) {
+            await navigator.share({
+              files: [shareFile],
+              title: state.outputFileName
+            });
+            showToast('共有シートを開きました');
+            return;
+          }
+
+          // ファイル共有非対応の環境はダウンロードへフォールバック
+          triggerDownload();
+          showToast('共有シート非対応のためダウンロードを開始しました');
+        } catch (err) {
+          // ユーザーが共有シートを閉じた（キャンセル）場合はエラーにしない
+          if (err && err.name === 'AbortError') {
+            return;
+          }
+          console.warn('Share failed, falling back to download:', err);
+          triggerDownload();
+          showToast('共有に失敗したためダウンロードを開始しました');
+        }
+      }
+
+      /**
+       * <a download> によるファイル保存
+       */
+      function triggerDownload() {
+        if (!state.outputUrl) return;
+        const link = document.createElement('a');
+        link.href = state.outputUrl;
+        link.download = state.outputFileName;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        setTimeout(() => {
+          document.body.removeChild(link);
+        }, 100);
+        showToast(`「${state.outputFileName}」を保存しています`);
+      }
+
+      /* ========================================================================
+         9. イベントリスナー登録
+         ======================================================================== */
+      function bindEvents() {
+        el.closeErrorBtn.addEventListener('click', hideError);
+
+        // ファイル選択トリガー
+        const openPicker = () => {
+          el.videoFileInput.value = '';
+          el.videoFileInput.click();
+        };
+
+        el.dropZone.addEventListener('click', openPicker);
+        el.dropZone.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openPicker();
+          }
+        });
+
+        // ドラッグ＆ドロップ対応（PC/iPad向け）
+        el.dropZone.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          el.dropZone.classList.add('drag-over');
+        });
+        el.dropZone.addEventListener('dragleave', () => {
+          el.dropZone.classList.remove('drag-over');
+        });
+        el.dropZone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          el.dropZone.classList.remove('drag-over');
+          const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (file) handleFileSelected(file);
+        });
+
+        el.videoFileInput.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (file) handleFileSelected(file);
+        });
+
+        el.changeFileBtn.addEventListener('click', openPicker);
+        el.selectAnotherBtn.addEventListener('click', openPicker);
+
+        // プリセット選択
+        el.presetGrid.addEventListener('click', (e) => {
+          const btn = e.target.closest('.preset-btn');
+          if (!btn || !btn.dataset.preset) return;
+          applyPreset(btn.dataset.preset);
+        });
+
+        // カスタム調整アコーディオン開閉
+        el.customAccordionBtn.addEventListener('click', () => {
+          const isOpen = el.customAccordionBtn.getAttribute('aria-expanded') === 'true';
+          el.customAccordionBtn.setAttribute('aria-expanded', String(!isOpen));
+          el.customAccordionBody.classList.toggle('hidden', isOpen);
+        });
+
+        // 解像度セグメント
+        el.resSegmented.addEventListener('click', (e) => {
+          const btn = e.target.closest('.seg-btn');
+          if (!btn || !btn.dataset.res) return;
+          state.maxRes = btn.dataset.res;
+          updateSettingsUI();
+        });
+
+        // ビットレートスライダー
+        el.bitrateSlider.addEventListener('input', (e) => {
+          state.bitrateMbps = parseFloat(e.target.value);
+          updateSettingsUI();
+        });
+
+        // フレームレートセグメント
+        el.fpsSegmented.addEventListener('click', (e) => {
+          const btn = e.target.closest('.seg-btn');
+          if (!btn || !btn.dataset.fps) return;
+          state.fps = parseInt(btn.dataset.fps, 10);
+          updateSettingsUI();
+        });
+
+        // 音声トグル
+        el.audioToggle.addEventListener('change', (e) => {
+          state.includeAudio = e.target.checked;
+          updateSettingsUI();
+        });
+
+        // トリミング開始・終了の連動とバリデーション
+        const minGap = () => Math.min(0.5, state.origDuration * 0.5);
+
+        const setTrimStart = (rawVal, seekPreview = false) => {
+          const val = Number(rawVal);
+          if (!Number.isFinite(val)) return;
+          const maxAllowed = Math.max(0, state.trimEnd - minGap());
+          state.trimStart = Math.max(0, Math.min(val, maxAllowed));
+          syncTrimUI();
+          updateEstimate();
+          if (seekPreview && el.sourcePreview.readyState >= 1) {
+            el.sourcePreview.currentTime = state.trimStart;
+          }
+        };
+
+        const setTrimEnd = (rawVal, seekPreview = false) => {
+          const val = Number(rawVal);
+          if (!Number.isFinite(val)) return;
+          const minAllowed = Math.min(state.origDuration, state.trimStart + minGap());
+          state.trimEnd = Math.max(minAllowed, Math.min(val, state.origDuration));
+          syncTrimUI();
+          updateEstimate();
+          if (seekPreview && el.sourcePreview.readyState >= 1) {
+            el.sourcePreview.currentTime = state.trimEnd;
+          }
+        };
+
+        el.trimStartRange.addEventListener('input', (e) => setTrimStart(e.target.value, true));
+        el.trimStartNum.addEventListener('change', (e) => setTrimStart(e.target.value, true));
+        el.trimEndRange.addEventListener('input', (e) => setTrimEnd(e.target.value, true));
+        el.trimEndNum.addEventListener('change', (e) => setTrimEnd(e.target.value, true));
+
+        // プレビューの現在再生位置をトリミング開始・終了にワンタップ反映
+        el.setStartCurrentBtn.addEventListener('click', () => {
+          setTrimStart(el.sourcePreview.currentTime, false);
+          showToast(`開始時間を ${state.trimStart.toFixed(1)}秒 に設定しました`);
+        });
+        el.setEndCurrentBtn.addEventListener('click', () => {
+          setTrimEnd(el.sourcePreview.currentTime, false);
+          showToast(`終了時間を ${state.trimEnd.toFixed(1)}秒 に設定しました`);
+        });
+
+        // 圧縮開始・キャンセル
+        el.startCompressBtn.addEventListener('click', startCompression);
+        el.cancelCompressBtn.addEventListener('click', cancelCompression);
+
+        // 結果画面アクション
+        el.shareSaveBtn.addEventListener('click', shareOrSaveVideo);
+        el.downloadBtn.addEventListener('click', triggerDownload);
+        el.recompressBtn.addEventListener('click', () => {
+          el.resultPreview.pause();
+          setStep('config');
+        });
+      }
+
+      /* ========================================================================
+         10. 初期化
+         ======================================================================== */
+      function init() {
+        bindEvents();
+        checkBrowserSupport();
+        setStep('select');
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
